@@ -382,6 +382,7 @@ function textoPedido(p) {
     p.servico +
     '\nBairro: ' +
     p.bairro +
+    '\nEndereço: ' + (p.endereco || 'Não informado') +
     '\nData desejada: ' +
     dataBR(p.data) +
     '\nHorário desejado: ' +
@@ -390,19 +391,20 @@ function textoPedido(p) {
     p.preferencia +
     '\n\nDescrição:\n' +
     p.descricao +
-    (p.neonId ? '\n\nRegistro acadêmico no banco: pedido nº ' + p.neonId + '.' : '\n\nPedido salvo neste dispositivo.') + '\nVisita, preço e disponibilidade sujeitos à confirmação da equipe. Este resumo não confirma agendamento.'
+    (p.neonId ? '\n\nPedido registrado no banco: nº ' + p.neonId + '.' : '\n\nPedido salvo neste dispositivo.') + '\nVisita, preço e disponibilidade sujeitos à confirmação da equipe. Este resumo não confirma agendamento.'
   );
 }
 function exibirPedido(p) {
   pedidoSalvo = p;
   $('#resumo').textContent = textoPedido(p);
-  $('#salvar-neon').disabled = Boolean(p.neonId);
-  $('#neon-status').textContent = p.neonId ? 'Registrado no Neon — pedido nº ' + p.neonId + '.' : '';
+  $('#pedido-status').textContent = p.neonId ? 'Solicitação registrada. Compartilhe o resumo com a equipe para confirmar a visita.' : 'Este pedido antigo foi salvo apenas neste navegador.';
   formulario.hidden = true;
   $('#resultado').hidden = false;
 }
-formulario.addEventListener('submit', (e) => {
+let enviandoPedido = false;
+formulario.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (enviandoPedido) return;
   const digitos = tel.value.replace(/\D/g, '');
   if (!/^(?:55)?\d{10,11}$/.test(digitos)) {
     tel.setCustomValidity('Informe o DDD e um telefone válido, com 10 ou 11 dígitos.');
@@ -416,49 +418,35 @@ formulario.addEventListener('submit', (e) => {
   }
   const p = Object.fromEntries(new FormData(formulario));
   for (const k of Object.keys(p)) p[k] = p[k].trim();
-  if (!p.nome || !p.bairro || !p.descricao) {
-    toast('Preencha nome, bairro e descrição com informações válidas.');
+  if (!p.nome || !p.bairro || !p.endereco || !p.descricao) {
+    toast('Preencha nome, endereço, bairro e descrição com informações válidas.');
     return;
   }
-  p.id = pedidoSalvo?.id || 'OF-' + Date.now().toString(36).toUpperCase();
-  p.salvoEm = new Date().toISOString();
-  const ok = salvar(localStorage, 'obrafacil.pedido.v1', p);
-  if (!ok) {
-    toast('O navegador não permitiu salvar. Você ainda pode copiar ou baixar o pedido.');
-  }
-  exibirPedido(p);
-  $('#resultado').scrollIntoView({ behavior: 'instant', block: 'center' });
-});
-$('#salvar-neon').addEventListener('click', async () => {
-  if (!pedidoSalvo || pedidoSalvo.neonId) return;
-  if (!confirm('Confirma que todos os dados são fictícios, para demonstração acadêmica?')) return;
-  const endereco = prompt('Digite um endereço fictício completo (rua, número e bairro).');
-  if (!endereco || !endereco.trim()) return;
-  const codigo = prompt('Digite o código de acesso da demonstração.');
-  if (!codigo) return;
-  const p = pedidoSalvo, botao = $('#salvar-neon');
+  const botao = formulario.querySelector('button[type="submit"]');
+  enviandoPedido = true;
   botao.disabled = true;
-  $('#neon-status').textContent = 'Registrando no banco…';
+  $('#envio-status').textContent = 'Enviando solicitação…';
   try {
     const resposta = await fetch('/api/pedidos', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome: p.nome, whatsapp: p.whatsapp, servico: p.servico,
-        preferencia: p.preferencia, data: p.data, hora: p.hora,
-        descricao: p.descricao, endereco: endereco.trim(), codigo }),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...p, endereco: p.endereco + ', ' + p.bairro }),
     });
     const dados = await resposta.json();
     if (!resposta.ok || !Number.isInteger(dados.id_pedido))
       throw new Error(dados.erro || 'Não foi possível registrar.');
     p.neonId = dados.id_pedido;
-    if (pedidoSalvo === p) {
-      salvar(localStorage, 'obrafacil.pedido.v1', p);
-      $('#neon-status').textContent = 'Registrado no Neon — pedido nº ' + p.neonId + '.';
-      $('#resumo').textContent = textoPedido(p);
-    }
+    p.id = 'OF-' + dados.id_pedido;
+    p.salvoEm = new Date().toISOString();
+    salvar(localStorage, 'obrafacil.pedido.v1', p);
+    $('#envio-status').textContent = '';
+    exibirPedido(p);
+    $('#resultado').scrollIntoView({ behavior: 'instant', block: 'center' });
   } catch (erro) {
-    $('#neon-status').textContent = erro.message || 'Falha ao registrar.';
+    $('#envio-status').textContent = erro.message || 'Falha ao registrar. Confira sua conexão.';
   } finally {
-    botao.disabled = Boolean(pedidoSalvo && pedidoSalvo.neonId);
+    enviandoPedido = false;
+    botao.disabled = false;
   }
 });
 $('#copiar').addEventListener('click', async () => {
