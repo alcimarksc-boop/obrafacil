@@ -390,12 +390,14 @@ function textoPedido(p) {
     p.preferencia +
     '\n\nDescrição:\n' +
     p.descricao +
-    '\n\nPedido salvo neste dispositivo. Visita, preço e disponibilidade sujeitos à confirmação da equipe. Este resumo não confirma agendamento.'
+    (p.neonId ? '\n\nRegistro acadêmico no banco: pedido nº ' + p.neonId + '.' : '\n\nPedido salvo neste dispositivo.') + '\nVisita, preço e disponibilidade sujeitos à confirmação da equipe. Este resumo não confirma agendamento.'
   );
 }
 function exibirPedido(p) {
   pedidoSalvo = p;
   $('#resumo').textContent = textoPedido(p);
+  $('#salvar-neon').disabled = Boolean(p.neonId);
+  $('#neon-status').textContent = p.neonId ? 'Registrado no Neon — pedido nº ' + p.neonId + '.' : '';
   formulario.hidden = true;
   $('#resultado').hidden = false;
 }
@@ -426,6 +428,38 @@ formulario.addEventListener('submit', (e) => {
   }
   exibirPedido(p);
   $('#resultado').scrollIntoView({ behavior: 'instant', block: 'center' });
+});
+$('#salvar-neon').addEventListener('click', async () => {
+  if (!pedidoSalvo || pedidoSalvo.neonId) return;
+  if (!confirm('Confirma que todos os dados são fictícios, para demonstração acadêmica?')) return;
+  const endereco = prompt('Digite um endereço fictício completo (rua, número e bairro).');
+  if (!endereco || !endereco.trim()) return;
+  const codigo = prompt('Digite o código de acesso da demonstração.');
+  if (!codigo) return;
+  const p = pedidoSalvo, botao = $('#salvar-neon');
+  botao.disabled = true;
+  $('#neon-status').textContent = 'Registrando no banco…';
+  try {
+    const resposta = await fetch('/api/pedidos', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome: p.nome, whatsapp: p.whatsapp, servico: p.servico,
+        preferencia: p.preferencia, data: p.data, hora: p.hora,
+        descricao: p.descricao, endereco: endereco.trim(), codigo }),
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok || !Number.isInteger(dados.id_pedido))
+      throw new Error(dados.erro || 'Não foi possível registrar.');
+    p.neonId = dados.id_pedido;
+    if (pedidoSalvo === p) {
+      salvar(localStorage, 'obrafacil.pedido.v1', p);
+      $('#neon-status').textContent = 'Registrado no Neon — pedido nº ' + p.neonId + '.';
+      $('#resumo').textContent = textoPedido(p);
+    }
+  } catch (erro) {
+    $('#neon-status').textContent = erro.message || 'Falha ao registrar.';
+  } finally {
+    botao.disabled = Boolean(pedidoSalvo && pedidoSalvo.neonId);
+  }
 });
 $('#copiar').addEventListener('click', async () => {
   if (!pedidoSalvo) return;
@@ -475,7 +509,7 @@ $('#apagar').addEventListener('click', () => {
   formulario.reset();
   $('#resultado').hidden = true;
   formulario.hidden = false;
-  toast('Pedido apagado deste dispositivo.');
+  toast('Rascunho apagado deste dispositivo. Registros no banco não são excluídos.');
 });
 const existente = ler(localStorage, 'obrafacil.pedido.v1');
 if (
