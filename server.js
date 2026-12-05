@@ -3,6 +3,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { handleChatRequest } from './server/gemini.mjs';
+import { registrarPedido } from './server/pedidos.mjs';
 
 const porta = Number(process.env.PORT || 3000);
 const tipos = {
@@ -18,6 +19,10 @@ http
   .createServer(async (req, res) => {
     const host = req.headers.host || 'localhost:' + porta;
     const url = new URL(req.url, 'http://' + host);
+    if (url.pathname === '/api/pedidos') {
+      await registrarPedido(req, res);
+      return;
+    }
     if (url.pathname === '/api/chat') {
       try {
         let corpo = '';
