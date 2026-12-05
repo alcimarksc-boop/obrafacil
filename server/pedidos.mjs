@@ -1,6 +1,5 @@
 // Demonstração acadêmica: sem alteração de esquema e sem agendamento real.
 import pg from 'pg';
-import { timingSafeEqual } from 'node:crypto';
 const { Pool } = pg;
 let pool;
 const catalogo = new Map([
@@ -16,16 +15,17 @@ const responder = (res, status, dados) => {
   res.end(JSON.stringify(dados));
 };
 const campo = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= max ? v.trim() : null;
-function codigoValido(valor, segredo) {
-  if (typeof valor !== 'string' || valor.length > 256) return false;
-  const a = Buffer.from(valor), b = Buffer.from(segredo);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
+// Limite simples por instância, sem senha para o usuário.
+let janela = 0, tentativas = 0;
 export async function registrarPedido(req, res) {
   if (req.method !== 'POST') return responder(res, 405, { erro: 'Use POST.' });
-  const segredo = process.env.DEMO_PEDIDO_TOKEN || '';
-  if (!process.env.DATABASE_URL || segredo.length < 16)
-    return responder(res, 503, { erro: 'Integração acadêmica ainda não configurada.' });
+  if (!process.env.DATABASE_URL)
+    return responder(res, 503, { erro: 'Banco de dados ainda não configurado.' });
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || ''))
+    return responder(res, 415, { erro: 'Envie JSON.' });
+  const agora = Date.now();
+  if (agora - janela >= 60000) { janela = agora; tentativas = 0; }
+  if (++tentativas > 30) return responder(res, 429, { erro: 'Muitas solicitações. Tente novamente em um minuto.' });
   let p;
   try {
     let corpo = '';
@@ -36,18 +36,17 @@ export async function registrarPedido(req, res) {
     p = JSON.parse(corpo);
     if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error();
   } catch { return responder(res, 400, { erro: 'Solicitação inválida.' }); }
-  if (!codigoValido(p.codigo, segredo)) return responder(res, 403, { erro: 'Código de demonstração incorreto.' });
   const nome = campo(p.nome, 100), endereco = campo(p.endereco, 500);
   const descricao = campo(p.descricao, 2000), preferencia = campo(p.preferencia, 100);
   const servico = catalogo.get(p.servico);
   let telefone = typeof p.whatsapp === 'string' ? p.whatsapp.replace(/\D/g, '') : '';
   if (/^55\d{10,11}$/.test(telefone)) telefone = telefone.slice(2);
   const data = campo(p.data, 10), hora = campo(p.hora, 5);
-  if (!servico) return responder(res, 400, { erro: 'Este serviço não tem associação no catálogo de demonstração.' });
+  if (!servico) return responder(res, 400, { erro: 'Escolha um serviço do catálogo atual. Outros serviços ainda não estão cadastrados no banco.' });
   const dataValida = data && /^\d{4}-\d{2}-\d{2}$/.test(data) && !Number.isNaN(Date.parse(data)) && new Date(data).toISOString().slice(0, 10) === data;
-  if (!nome || !endereco || !descricao || !preferencia || !/^\d{10,11}$/.test(telefone) ||
+  if (!nome || !endereco || !descricao || !['Sem preferência', 'Mulher', 'Homem'].includes(preferencia) || !/^\d{10,11}$/.test(telefone) ||
       !dataValida || !hora || !/^(?:(?:0[89]|1[0-7]):[0-5]\d|18:00)$/.test(hora))
-    return responder(res, 400, { erro: 'Confira os dados fictícios, a data e o horário.' });
+    return responder(res, 400, { erro: 'Confira os dados, a data e o horário.' });
   let db;
   try {
     if (!pool) {

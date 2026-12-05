@@ -254,7 +254,7 @@
             </div>
           </div>
           <p class="contato-nota">
-            Versão de demonstração: o rascunho fica no navegador. O registro no banco é um teste acadêmico opcional. Data, orçamento e
+            Projeto acadêmico: a solicitação é registrada no banco de dados. Data, orçamento e
             disponibilidade dependem de confirmação da equipe.
           </p>
         </div>
@@ -301,6 +301,7 @@
                 maxlength="100"
                 autocomplete="address-level3"
                 placeholder="Qual é o seu bairro?" /></label
+            ><label class="amplo">Endereço (rua e número)<input name="endereco" id="endereco" required maxlength="350" autocomplete="street-address" placeholder="Informe a rua e o número" /></label
             ><label>Data desejada<input name="data" id="data" type="date" required /></label
             ><label
               >Horário desejado<input
@@ -321,26 +322,22 @@
                 placeholder="O que aconteceu? Qual a quantidade ou tamanho aproximado?"
               ></textarea></label
             ><button class="btn amplo" type="submit">
-              Salvar solicitação <span aria-hidden="true">→</span>
+              Enviar solicitação <span aria-hidden="true">→</span>
             </button>
+            <p id="envio-status" class="form-nota amplo" role="status"></p>
             <p class="form-nota amplo">
-              O rascunho fica neste dispositivo. Use apenas dados fictícios no teste de banco. Nenhum agendamento é confirmado automaticamente.
+              Projeto acadêmico: use dados fictícios. Os dados informados serão armazenados no banco de dados. Nenhum agendamento é confirmado automaticamente.
             </p>
           </form>
           <div id="resultado" class="resultado" aria-live="polite" hidden>
             <span class="success-mark" aria-hidden="true">✓</span>
             <h3>Seu pedido está organizado!</h3>
-            <p>Salvo neste navegador. Compartilhe o resumo com a equipe para confirmar a visita.</p>
+            <p id="pedido-status">Compartilhe o resumo com a equipe para confirmar a visita.</p>
             <pre id="resumo"></pre>
             <div class="resultado-acoes">
               <button id="copiar" class="btn">Copiar resumo</button
               ><button id="baixar" class="btn btn-outline">Baixar pedido</button
-              ><button id="editar" class="text-btn">Editar dados</button>
-            </div>
-            <div class="form-nota">
-              <p>Teste acadêmico: use apenas dados fictícios. O registro não confirma uma visita.</p>
-              <button id="salvar-neon" type="button" class="btn btn-outline">Registrar no banco (demo)</button>
-              <p id="neon-status" role="status"></p>
+              ><button id="editar" class="text-btn">Nova solicitação com estes dados</button>
             </div>
             <button id="apagar" class="text-btn apagar">Apagar pedido deste dispositivo</button>
           </div>
@@ -370,15 +367,14 @@
           <details>
             <summary>A visita já fica agendada ao preencher?</summary>
             <p>
-              Ainda não. Nesta demonstração, você salva e exporta o pedido. O agendamento só
+              Ainda não. O pedido fica registrado no banco. O agendamento só
               acontece após a confirmação de uma equipe.
             </p>
           </details>
           <details>
             <summary>E se o meu serviço não estiver na lista?</summary>
             <p>
-              Selecione “Outros serviços” e descreva o reparo. O Mestre Zé também pode ajudar você a
-              organizar as informações.
+              O banco atual possui cinco categorias de serviço. Para outros reparos, consulte o Mestre Zé e selecione uma categoria compatível.
             </p>
           </details>
           <details>
@@ -397,7 +393,7 @@
           ><span>Obra<b>Fácil</b><small>Sua casa em boas mãos.</small></span></a
         >
         <p>Manutenção e reparos residenciais<br />Teresina, Piauí</p>
-        <span>Ambiente privado de demonstração.</span>
+        <span>Projeto acadêmico.</span>
       </div>
     </footer>
     <button
